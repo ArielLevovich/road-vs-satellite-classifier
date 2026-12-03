@@ -1,0 +1,20 @@
+# Python 3.12, Linux x86_64. Exact versions this project was built and tested with.
+# scikit-learn MUST match: the model file (models/*.joblib) is saved by scikit-learn.
+#
+# Online:   pip install -r requirements.txt --extra-index-url https://download.pytorch.org/whl/cpu
+# Offline:  pip download -r requirements.txt -d wheels --extra-index-url https://download.pytorch.org/whl/cpu
+#           (copy the wheels folder)  then  pip install --no-index --find-links wheels -r requirements.txt
+torch==2.15.0+cpu
+torchvision==0.29.2+cpu
+opencv-python==5.1.0.95
+numpy==2.3.5
+scikit-learn==1.7.2
+scipy==1.16.3
+joblib==1.5.2
+fastapi==0.124.2
+uvicorn==0.34.0
+starlette==0.50.0
+pydantic==2.10.6
+pillow==13.0.0
+matplotlib==3.10.8
+pytest==9.2.0

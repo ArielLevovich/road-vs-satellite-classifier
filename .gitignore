@@ -1,0 +1,18 @@
+# Allow-list: this folder is also the home folder (configs, caches, credentials),
+# so everything is ignored except the classifier project files below.
+/*
+!/.gitignore
+!/README.md
+!/PIPELINE.md
+!/requirements.txt
+!/rasterloc/
+!/scripts/
+!/models/
+!/reports/
+!/tests/
+
+# inside the allowed folders
+rasterloc/screenshots/
+__pycache__/
+*.pyc
+models/*.previous.joblib
