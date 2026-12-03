@@ -20,7 +20,7 @@
 
 ```bash
 pip install -r requirements.txt --extra-index-url https://download.pytorch.org/whl/cpu
-bash scripts/start_ui.sh
+bash scripts/start_ui.sh          # Windows: scripts\start_ui.bat
 ```
 
 Then open **http://localhost:8050** and upload an image. 🎉
@@ -64,28 +64,41 @@ python scripts/train_classifier.py
 
 ---
 
-## 🔒 Closed network: 3 versions
+## 🔒 Closed network: 3 versions (real sizes)
 
-| # | Version | Size | What's in it |
-|:---:|---|:---:|---|
-| 1️⃣ | ▶️ **Run** | **≈ 0.4 GB** | this repo: code + trained model + EfficientNet weights (53 MB)<br/>+ Python packages (350 MB) |
-| 2️⃣ | 🔁 **Run + retrain** | **≈ 1.9 GB** | 1️⃣ + 🧱 map tiles road/terrain/satellite (937 MB)<br/>+ 📱 Google Maps screenshots (214 MB)<br/>+ 🖼️ generated "not a map" training pictures (125 MB)<br/>+ 💾 saved image vectors (245 MB, save hours of computing) |
-| 3️⃣ | 🧪 **Run + retrain + tests** | **≈ 2.0 GB** | 2️⃣ + 🚫 generated non-map test pictures (63 MB)<br/>+ 🙋 your real test images and UI uploads (5 MB)<br/>+ their saved vectors (5 MB)<br/>→ lets you **re-check the results** in `reports/` |
-
-> [!IMPORTANT]
-> Use **Python 3.12** and the **exact versions** in `requirements.txt`.
-> The model file only loads with **scikit-learn 1.7.2**.
+| # | Version | 🐧 Linux | 🪟 Windows | Where to get it |
+|:---:|---|:---:|:---:|---|
+| 1️⃣ | ▶️ **Run** | **0.43 GB** | **0.31 GB** | this repo (54 MB) + packages zip from **[Releases](../../releases/latest)** (Linux 375 MB · Windows 259 MB) |
+| 2️⃣ | 🔁 **Run + retrain** | **1.91 GB** | **1.80 GB** | 1️⃣ + data from the private **full** repo (+1.48 GB) |
+| 3️⃣ | 🧪 **Run + retrain + tests** | **1.98 GB** | **1.87 GB** | 2️⃣ + test pictures (+73 MB) |
 
 <details>
-<summary><b>Offline install</b></summary>
+<summary><b>What's in each version</b></summary>
 
-```bash
-# on a computer with internet
-pip download -r requirements.txt -d wheels --extra-index-url https://download.pytorch.org/whl/cpu
-# copy the "wheels" folder, then on the closed network
-pip install --no-index --find-links wheels -r requirements.txt
-```
+| Part | Size | In |
+|---|:---:|:---:|
+| 🧠 code + trained model + EfficientNet weights + demo | 54 MB | 1️⃣ 2️⃣ 3️⃣ |
+| 📦 Python 3.12 packages (Linux / Windows) | 375 / 259 MB | 1️⃣ 2️⃣ 3️⃣ |
+| 🧱 map tiles road / terrain / satellite | 937 MB | 2️⃣ 3️⃣ |
+| 📱 Google Maps screenshots | 214 MB | 2️⃣ 3️⃣ |
+| 💾 saved image vectors + tile index | 206 MB | 2️⃣ 3️⃣ |
+| 🖼️ generated "not a map" training pictures | 125 MB | 2️⃣ 3️⃣ |
+| 🚫 generated non-map test pictures | 63 MB | 3️⃣ |
+| 🙋 real test images, UI uploads + their vectors | 10 MB | 3️⃣ |
 </details>
+
+### 📦 Install with no internet
+
+| Step | 🐧 Linux | 🪟 Windows |
+|:---:|---|---|
+| 1 | unzip `packages-linux-py312.zip` in this folder | unzip `packages-windows-py312.zip` in this folder |
+| 2 | `bash packages-linux-py312/install.sh` | `packages-windows-py312\install.bat` |
+| 3 | `bash scripts/start_ui.sh` | `scripts\start_ui.bat` |
+| 4 | open **http://localhost:8050** | open **http://localhost:8050** |
+
+> [!IMPORTANT]
+> Needs **Python 3.12** (64-bit). The packages are the **exact versions** in `requirements.txt` —
+> the model file only loads with **scikit-learn 1.7.2**.
 
 ---
 
