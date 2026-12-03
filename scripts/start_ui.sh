@@ -14,6 +14,7 @@ if curl -s -o /dev/null -m 3 "localhost:$PORT/"; then
 fi
 
 cd "$ROOT"
+mkdir -p logs
 nohup bash -c "
   while true; do
     python -u scripts/ui.py --port $PORT

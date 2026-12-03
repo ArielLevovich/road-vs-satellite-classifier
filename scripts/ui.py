@@ -116,7 +116,7 @@ def sample(kind: str, n: int = 6):
             out.append(run(img, alpha, name, "non-map photo"))
         return out
     if kind not in FOLDERS:
-        raise HTTPException(404, kind)
+        raise HTTPException(404, f"no {kind} tiles here (RASTER data not installed); upload images instead")
     for p in random.sample(FOLDERS[kind], n):
         img, alpha, _, _ = decode_image(Path(p).read_bytes())
         out.append(run(img, alpha, Path(p).name, f"RASTER/{kind}"))
@@ -213,9 +213,12 @@ def main():
     global THRESHOLD
     MODEL = RasterClassifier.load(a.model)
     THRESHOLD = float(MODEL.meta.get("threshold", DEFAULT_THRESHOLD))
-    with open(ROOT / "data" / "gt_index.csv") as fh:
-        for r in csv.DictReader(fh):
-            FOLDERS.setdefault(r["cls"], []).append(r["path"])
+    index = ROOT / "data" / "gt_index.csv"        # only for the "random samples" buttons
+    if index.exists():
+        with open(index) as fh:
+            for r in csv.DictReader(fh):
+                if Path(r["path"]).exists():
+                    FOLDERS.setdefault(r["cls"], []).append(r["path"])
     MODEL.classify_image(np.full((64, 64, 3), 200, np.uint8))     # load the CNN once
     import uvicorn
     uvicorn.run(app, host="0.0.0.0", port=a.port, log_level="warning")
