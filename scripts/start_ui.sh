@@ -27,7 +27,7 @@ for _ in $(seq 60); do
   sleep 2
 done
 if curl -s -o /dev/null -m 3 "localhost:$PORT/"; then
-  echo "UI up: ${VSCODE_PROXY_URI//\{\{port\}\}/$PORT}"
+  if [ -n "$VSCODE_PROXY_URI" ]; then echo "UI up: ${VSCODE_PROXY_URI//\{\{port\}\}/$PORT}"; else echo "UI up: http://localhost:$PORT"; fi
 else
   echo "UI did not start, see logs/ui.log"; exit 1
 fi

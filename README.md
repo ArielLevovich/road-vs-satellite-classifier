@@ -1,57 +1,83 @@
-# Map raster classifier: drawn / satellite / no classification
+<div align="center">
 
-Looks at a map tile or a maps-app screenshot and answers **drawn** (road/terrain map), **satellite**,
-or **no classification** (not a map, or not sure). How it works: [PIPELINE.md](PIPELINE.md).
+# 🗺️ Road vs Satellite Classifier
 
-## Run the UI
+**Upload a map image and get the answer: drawn, satellite, or not a map**
+
+✏️ **drawn** &nbsp;·&nbsp; 🛰️ **satellite** &nbsp;·&nbsp; ❔ **no classification**
+
+![python](https://img.shields.io/badge/python-3.12-blue)
+![cpu](https://img.shields.io/badge/GPU-not%20needed-lightgrey)
+![offline](https://img.shields.io/badge/works-offline-green)
+
+📖 **How it works → [PIPELINE.md](PIPELINE.md)**
+
+</div>
+
+---
+
+## 🚀 Quick start
+
 ```bash
-bash scripts/start_ui.sh          # web UI on port 8050, restarts itself if it stops
-```
-It prints the link. Uploaded images are saved in `data/ui_uploads/` (with their scores in `log.csv`).
-
-## Project layout
-```
-README.md  PIPELINE.md  requirements.txt
-rasterloc/                      the classifier code (Python package)
-  raster_classifier.py            the model: p x familiarity, threshold -> class or "no classification"
-  maptype.py                      image -> vector (EfficientNet-B0 1,280 + 11 simple measurements)
-  maptype_data.py  data.py  screen.py   image loading, tile areas, phone-screenshot helpers
-  mem.py                          container RAM checks (limit 4 GB, keep jobs below it)
-  screenshots/maps_out/           300 Google Maps phone screenshots (road / terrain / satellite)
-scripts/                        run in this order to rebuild everything
-  prepare_data.py                 1. split RASTER by area, compute tile vectors
-  clean_training_set.py           2. clean training tiles -> models/raster_only_classifier.*
-  make_test_images.py             3. generate non-map pictures (--set train / --set test)
-  train_classifier.py             4. train the UI model -> models/raster_classifier.joblib + report
-  ui.py  start_ui.sh              web UI
-models/
-  raster_classifier.joblib        the model the UI uses (threshold stored inside)
-  raster_only_classifier.joblib   RASTER-only model described in PIPELINE.md (+ its .train.csv)
-  efficientnet_b0.pth             pretrained ImageNet weights (loaded offline)
-data/
-  gt_index.csv                    list of all RASTER tiles (path, class, x, y, z)
-  non_map/                        your real non-map images - TEST ONLY
-  ui_uploads/                     images uploaded in the UI - TEST ONLY
-  misleading/                     generated non-map pictures - TEST ONLY
-  nonmap_train/                   generated non-map pictures - training ("not a map")
-  cache/                          saved vectors (re-computing them takes hours)
-RASTER/                         ground-truth tiles {x}_{y}_{z} in road / terrain / satellite / hybrid
-reports/                        results: classifier_report.md, raster_only_report.md, threshold_sweep.md
-tests/                          python -m pytest -q tests
-logs/                           UI log
+pip install -r requirements.txt --extra-index-url https://download.pytorch.org/whl/cpu
+bash scripts/start_ui.sh
 ```
 
-## Rebuild from scratch
+Then open **http://localhost:8050** and upload an image. 🎉
+
+---
+
+## 📁 What's inside
+
+| Folder | What it is |
+|---|---|
+| 🧠 `models/` | the trained model + EfficientNet weights |
+| ⚙️ `rasterloc/` | the classifier code |
+| ▶️ `scripts/` | web UI + training scripts |
+| 📊 `reports/` | test results |
+| 🧪 `tests/` | automatic checks |
+
+---
+
+## 🔁 Retrain (needs the data)
+
+```mermaid
+flowchart LR
+    A["1️⃣ prepare_data"] --> B["2️⃣ clean_training_set"] --> C["3️⃣ make_test_images"] --> D["4️⃣ train_classifier"]
+```
+
+<details>
+<summary><b>Show the commands</b></summary>
+
 ```bash
-export PYTHONPATH=$PWD/.pydeps            # packages kept inside the project (survive restarts)
 python scripts/prepare_data.py --stage embed
 python scripts/clean_training_set.py
 python scripts/make_test_images.py --set test  --per-kind 40
 python scripts/make_test_images.py --set train --per-kind 80
 python scripts/train_classifier.py
 ```
+</details>
 
-## Moving to a closed network
-- **Size:** about **0.4 GB** to run (code + 2 model files of 39 MB + Python wheels), **about 2.2 GB** to also retrain
-  (+ RASTER road/terrain/satellite, screenshots, generated pictures, `data/cache`).
-- **Requirements:** Python 3.12 on Linux x86_64, with the exact versions in `requirements.txt` (see its header for offline install).
+---
+
+## 🔒 Closed network
+
+| | Size | What to bring |
+|---|:---:|---|
+| ▶️ **Run only** | **≈ 0.4 GB** | this repo (53 MB) + Python packages (350 MB) |
+| 🔁 **Run + retrain** | **≈ 2.2 GB** | + map tiles, screenshots, saved vectors |
+
+> [!IMPORTANT]
+> Use **Python 3.12** and the **exact versions** in `requirements.txt`.
+> The model file only loads with **scikit-learn 1.7.2**.
+
+<details>
+<summary><b>Offline install</b></summary>
+
+```bash
+# on a computer with internet
+pip download -r requirements.txt -d wheels --extra-index-url https://download.pytorch.org/whl/cpu
+# copy the "wheels" folder, then on the closed network
+pip install --no-index --find-links wheels -r requirements.txt
+```
+</details>
