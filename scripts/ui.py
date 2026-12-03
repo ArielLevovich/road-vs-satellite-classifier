@@ -3,8 +3,9 @@
     python scripts/ui.py --port 8050
 
 Upload a photo, or load random samples from each RASTER folder / the non-map
-photos. The Demo panel feeds the 6 pictures in demo/ (5 satellite, 1 road, all from
-test areas never used in training) to the model step by step, for presentations. Every image shows its two scores (drawn, satellite) and the decision
+photos. The Demo panel feeds the pictures in demo/ (5 satellite + 1 road tile from test
+areas never used in training, and 4 generated non-map test pictures) to the model step
+by step, for presentations. Every image shows its two scores (drawn, satellite) and the decision
 for the threshold on the slider: the class whose score reaches the threshold,
 otherwise "no classification".
 """
@@ -66,7 +67,8 @@ IMG_EXT = (".png", ".jpg", ".jpeg", ".webp")
 
 def demo_files() -> dict[str, Path]:
     files = [p for p in DEMO.glob("*") if p.suffix.lower() in IMG_EXT]
-    return {p.name: p for p in sorted(files, key=lambda p: (not p.name.startswith("satellite"), p.name))}
+    order = {"satellite": 0, "road": 1, "nonmap": 2}
+    return {p.name: p for p in sorted(files, key=lambda p: (order.get(p.name.split("_")[0], 3), p.name))}
 
 
 @app.get("/api/demo/list")
@@ -74,7 +76,8 @@ def demo_list():
     out = []
     for name, p in demo_files().items():
         img, _, _, _ = decode_image(p.read_bytes())
-        out.append({"name": name, "truth": name.split("_")[0], "img": thumb(img, 160)})
+        kind = name.split("_")[0]
+        out.append({"name": name, "truth": "not a map" if kind == "nonmap" else kind, "img": thumb(img, 160)})
     return out
 
 
@@ -84,7 +87,8 @@ def demo_run(name: str):
     if name not in files:
         raise HTTPException(404, name)
     img, alpha, _, _ = decode_image(files[name].read_bytes())
-    return run(img, alpha, name, "demo · " + name.split("_")[0])
+    kind = name.split("_")[0]
+    return run(img, alpha, name, "demo · " + ("not a map" if kind == "nonmap" else kind))
 
 
 def save_upload(data: bytes, name: str, r: dict):
@@ -208,10 +212,10 @@ PAGE = r"""<!doctype html><html><head><meta charset="utf-8">
 <div class="demo">
  <h2>🎬 Demo: feeding pictures to the model</h2>
  <button onclick="feedAll()">▶ Feed all</button> <button onclick="demoReset()">↺ reset</button>
- <span style="color:#777;font-size:12px">&nbsp;click a picture to feed it · pictures from test areas, never seen in training</span>
+ <span style="color:#777;font-size:12px">&nbsp;click a picture to feed it · 🛰️ ✏️ maps + 🚫 not-a-map pictures, none seen in training</span>
  <div class="tray" id="tray"></div>
  <div class="machine">
-  <div class="stage" id="st0"><b>🖼️</b>Image<small>tile 256×256</small></div><span class="arrow">➜</span>
+  <div class="stage" id="st0"><b>🖼️</b>Image<small>any picture</small></div><span class="arrow">➜</span>
   <div class="stage" id="st1"><b>✂️</b>Prepare<small>JPEG · crop · 224×224</small></div><span class="arrow">➜</span>
   <div class="stage" id="st2"><b>🧠</b>EfficientNet<small>1,280 numbers + 11 measurements</small></div><span class="arrow">➜</span>
   <div class="stage" id="st3"><b>📊</b>Score<small>p × familiarity</small></div><span class="arrow">➜</span>
@@ -277,16 +281,18 @@ async function feed(i){
   const res = fetch(`api/demo/run?name=${encodeURIComponent(d.name)}`).then(r => r.json());
   for (let k=0;k<4;k++){ stages('on', k+1); await sleep(650); }
   const it = await res, lab = decide(it.scores), best = Math.max(...CLASSES.map(c=>it.scores[c]));
-  stages(lab ? 'win' : 'lose', 4);
+  const want = d.truth === 'not a map' ? null : (d.truth === 'road' ? 'drawn' : 'satellite');
+  const correct = (lab || null) === want;
+  stages(correct ? 'win' : 'lose', 4);
   document.getElementById('ans').innerHTML = lab
     ? `<b style="font-size:15px;display:inline">${lab === 'drawn' ? '✏️ drawn' : '🛰️ satellite'}</b> · ${(best*100).toFixed(0)}%`
     : `<b style="font-size:15px;display:inline">❔ no classification</b>`;
   th.classList.remove('busy'); th.classList.add('done');
-  th.insertAdjacentHTML('beforeend', `<span class="ok">✓ ${lab || '—'}</span>`);
+  th.insertAdjacentHTML('beforeend', `<span class="ok">${correct ? '✓' : '✗'} ${lab || 'no class.'}</span>`);
   add([it]); await sleep(500); feeding = false; }
 async function feedAll(){ for (let i=0;i<demo.length;i++){ while (feeding) await sleep(100); await feed(i); await sleep(400); } }
 function demoReset(){ stages(null, -1); demoLoad();
-  document.getElementById('st0').innerHTML = '<b>🖼️</b>Image<small>tile 256×256</small>';
+  document.getElementById('st0').innerHTML = '<b>🖼️</b>Image<small>any picture</small>';
   document.getElementById('ans').textContent = 'threshold ' + thr().toFixed(2); }
 demoLoad();
 redraw();
