@@ -3,7 +3,8 @@
     python scripts/ui.py --port 8050
 
 Upload a photo, or load random samples from each RASTER folder / the non-map
-photos. Every image shows its two scores (drawn, satellite) and the decision
+photos. The Demo panel feeds the 6 pictures in demo/ (5 satellite, 1 road, all from
+test areas never used in training) to the model step by step, for presentations. Every image shows its two scores (drawn, satellite) and the decision
 for the threshold on the slider: the class whose score reaches the threshold,
 otherwise "no classification".
 """
@@ -59,6 +60,31 @@ def run(img: np.ndarray, alpha, name: str, truth: str) -> dict:
 
 
 UPLOADS = ROOT / "data" / "ui_uploads"
+DEMO = ROOT / "demo"
+IMG_EXT = (".png", ".jpg", ".jpeg", ".webp")
+
+
+def demo_files() -> dict[str, Path]:
+    files = [p for p in DEMO.glob("*") if p.suffix.lower() in IMG_EXT]
+    return {p.name: p for p in sorted(files, key=lambda p: (not p.name.startswith("satellite"), p.name))}
+
+
+@app.get("/api/demo/list")
+def demo_list():
+    out = []
+    for name, p in demo_files().items():
+        img, _, _, _ = decode_image(p.read_bytes())
+        out.append({"name": name, "truth": name.split("_")[0], "img": thumb(img, 160)})
+    return out
+
+
+@app.get("/api/demo/run")
+def demo_run(name: str):
+    files = demo_files()
+    if name not in files:
+        raise HTTPException(404, name)
+    img, alpha, _, _ = decode_image(files[name].read_bytes())
+    return run(img, alpha, name, "demo · " + name.split("_")[0])
 
 
 def save_upload(data: bytes, name: str, r: dict):
@@ -145,6 +171,24 @@ PAGE = r"""<!doctype html><html><head><meta charset="utf-8">
  .res.ok{background:#e3f1ff} .res.none{background:#fde8e8;color:#a11}
  .detail{font-size:11px;color:#777;margin-top:4px}
  .stats{font-size:13px;color:#333}
+ .demo{background:#fff;border-radius:8px;box-shadow:0 1px 3px #0002;padding:12px;margin-bottom:16px}
+ .demo h2{font-size:16px;margin:0 8px 0 0;display:inline}
+ .tray{display:flex;gap:10px;margin:10px 0;flex-wrap:wrap}
+ .thumb{position:relative;cursor:pointer;border:3px solid transparent;border-radius:8px;transition:.3s}
+ .thumb img{width:92px;height:92px;border-radius:5px;display:block}
+ .thumb .tag{font-size:11px;text-align:center;color:#555}
+ .thumb:hover{border-color:#9cc3ef} .thumb.busy{border-color:#f0a500;transform:scale(1.08)}
+ .thumb.done img{opacity:.45} .thumb .ok{position:absolute;top:4px;left:4px;font-size:11px;font-weight:700;
+   background:#fff;border-radius:4px;padding:1px 4px}
+ .machine{display:flex;align-items:stretch;gap:6px;flex-wrap:wrap}
+ .stage{flex:1;min-width:120px;border:2px dashed #cfd5de;border-radius:8px;padding:8px;text-align:center;
+   font-size:13px;color:#8a93a3;transition:.25s;background:#fafbfc}
+ .stage b{display:block;font-size:20px;margin-bottom:2px} .stage small{display:block;font-size:11px}
+ .stage.on{border:2px solid #f0a500;background:#fff6e0;color:#1d2330;transform:translateY(-3px)}
+ .stage.win{border:2px solid #2f9e6e;background:#e6f6ee;color:#1d2330}
+ .stage.lose{border:2px solid #d33;background:#fde8e8;color:#1d2330}
+ .arrow{align-self:center;color:#b5bcc8;font-size:18px}
+ #st0 img{width:56px;height:56px;border-radius:4px;display:block;margin:2px auto}
 </style></head><body>
 <h1>Raster classifier: drawn (road + terrain) vs satellite</h1>
 <div class="meta">model: __META__</div>
@@ -160,6 +204,19 @@ PAGE = r"""<!doctype html><html><head><meta charset="utf-8">
  <span style="margin-left:auto">Threshold</span>
  <input type="range" id="thr" min="0.05" max="0.99" step="0.01" value="__THR__" oninput="redraw()">
  <span id="thrv"></span>
+</div>
+<div class="demo">
+ <h2>🎬 Demo: feeding pictures to the model</h2>
+ <button onclick="feedAll()">▶ Feed all</button> <button onclick="demoReset()">↺ reset</button>
+ <span style="color:#777;font-size:12px">&nbsp;click a picture to feed it · pictures from test areas, never seen in training</span>
+ <div class="tray" id="tray"></div>
+ <div class="machine">
+  <div class="stage" id="st0"><b>🖼️</b>Image<small>tile 256×256</small></div><span class="arrow">➜</span>
+  <div class="stage" id="st1"><b>✂️</b>Prepare<small>JPEG · crop · 224×224</small></div><span class="arrow">➜</span>
+  <div class="stage" id="st2"><b>🧠</b>EfficientNet<small>1,280 numbers + 11 measurements</small></div><span class="arrow">➜</span>
+  <div class="stage" id="st3"><b>📊</b>Score<small>p × familiarity</small></div><span class="arrow">➜</span>
+  <div class="stage" id="st4"><b>✅</b>Answer<small id="ans">threshold __THR__</small></div>
+ </div>
 </div>
 <div class="stats" id="stats"></div>
 <div class="grid" id="grid"></div>
@@ -200,6 +257,38 @@ document.getElementById('file').onchange = async (e) => {
     if (!r.ok) { alert(f.name + ': ' + await r.text()); continue; } add([await r.json()]); }
   e.target.value = ''; };
 function clearAll(){ items = []; redraw(); }
+// ---------------- demo
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+let demo = [], feeding = false;
+async function demoLoad(){
+  const r = await fetch('api/demo/list'); demo = r.ok ? await r.json() : [];
+  document.getElementById('tray').innerHTML = demo.length ? demo.map((d,i) =>
+    `<div class="thumb" id="th${i}" onclick="feed(${i})"><img src="${d.img}"><div class="tag">${d.truth}</div></div>`).join('')
+    : '<i>no demo pictures (folder demo/ is empty)</i>'; }
+function stages(cls, upto){ for (let k=0;k<5;k++){ const e=document.getElementById('st'+k);
+  e.classList.remove('on','win','lose'); if (k<=upto && cls) e.classList.add(k<upto?'on':cls); } }
+async function feed(i){
+  if (feeding) return; feeding = true;
+  const d = demo[i], th = document.getElementById('th'+i);
+  th.classList.add('busy'); th.classList.remove('done'); th.querySelector('.ok')?.remove();
+  const st0 = document.getElementById('st0');
+  st0.innerHTML = `<b>🖼️</b>Image<img src="${d.img}"><small>${d.name}</small>`;
+  document.getElementById('ans').textContent = '…';
+  const res = fetch(`api/demo/run?name=${encodeURIComponent(d.name)}`).then(r => r.json());
+  for (let k=0;k<4;k++){ stages('on', k+1); await sleep(650); }
+  const it = await res, lab = decide(it.scores), best = Math.max(...CLASSES.map(c=>it.scores[c]));
+  stages(lab ? 'win' : 'lose', 4);
+  document.getElementById('ans').innerHTML = lab
+    ? `<b style="font-size:15px;display:inline">${lab === 'drawn' ? '✏️ drawn' : '🛰️ satellite'}</b> · ${(best*100).toFixed(0)}%`
+    : `<b style="font-size:15px;display:inline">❔ no classification</b>`;
+  th.classList.remove('busy'); th.classList.add('done');
+  th.insertAdjacentHTML('beforeend', `<span class="ok">✓ ${lab || '—'}</span>`);
+  add([it]); await sleep(500); feeding = false; }
+async function feedAll(){ for (let i=0;i<demo.length;i++){ while (feeding) await sleep(100); await feed(i); await sleep(400); } }
+function demoReset(){ stages(null, -1); demoLoad();
+  document.getElementById('st0').innerHTML = '<b>🖼️</b>Image<small>tile 256×256</small>';
+  document.getElementById('ans').textContent = 'threshold ' + thr().toFixed(2); }
+demoLoad();
 redraw();
 </script></body></html>"""
 

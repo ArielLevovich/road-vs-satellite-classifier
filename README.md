@@ -25,6 +25,9 @@ bash scripts/start_ui.sh
 
 Then open **http://localhost:8050** and upload an image. 🎉
 
+> 🎬 **Presenting?** The **Demo** panel at the top feeds 6 pictures (5 🛰️ satellite + 1 ✏️ road, from `demo/`)
+> through the model step by step: **image → prepare → EfficientNet → score → answer**. Click one, or **▶ Feed all**.
+
 ---
 
 ## 📁 What's inside
@@ -36,6 +39,7 @@ Then open **http://localhost:8050** and upload an image. 🎉
 | ▶️ `scripts/` | web UI + training scripts |
 | 📊 `reports/` | test results |
 | 🧪 `tests/` | automatic checks |
+| 🎬 `demo/` | 6 pictures for the live demo in the UI |
 
 ---
 
